@@ -1,0 +1,4 @@
+[submodule "upstream"]
+	path = upstream
+	url = git@github.com:linux-usb-gadgets/libusbgx.git
+	branch = libusbgx-v0.3.0
