@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sailfish Packaging <packaging@example.com>
+Date: Tue, 6 May 2026 00:00:00 +0000
+Subject: [PATCH] usbg: skip unsupported function types while parsing
+
+When parsing configfs, unsupported function types (for example "accessory")
+should not abort parsing of the whole gadget tree. Skip unsupported functions
+and bindings, while still propagating other errors.
+
+---
+ src/usbg.c | 14 ++++++++++----
+ 1 file changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/src/usbg.c b/src/usbg.c
+index 2e7a6f4..5b8b4e9 100644
+--- a/src/usbg.c
++++ b/src/usbg.c
+@@ -502,15 +502,18 @@ static int usbg_parse_functions(const char *path, usbg_gadget *g)
+ 	for (i = 0; i < n; i++) {
+ 		if (ret == USBG_SUCCESS) {
+ 			const char *instance;
+ 			usbg_function_type type;
+-			ret = usbg_split_function_instance_type(
++			int split_ret;
++			split_ret = usbg_split_function_instance_type(
+ 					dent[i]->d_name, &type, &instance);
+-			if (ret == USBG_SUCCESS) {
++			if (split_ret == USBG_SUCCESS) {
+ 				f = usbg_allocate_function(fpath, type,
+ 						instance, g);
+ 				if (f)
+ 					TAILQ_INSERT_TAIL(&g->functions, f, fnode);
+ 				else
+ 					ret = USBG_ERROR_NO_MEM;
++			} else if (split_ret != USBG_ERROR_NOT_SUPPORTED) {
++				ret = split_ret;
+ 			}
+ 		}
+ 		free(dent[i]);
+@@ -593,6 +596,10 @@ static int usbg_parse_config_binding(usbg_config *c, char *bpath, int path_size
+ 	target_name = strrchr(target, '/') + 1;
+ 
+ 	ret = usbg_split_function_instance_type(target_name, &type, &instance);
++	if (ret == USBG_ERROR_NOT_SUPPORTED) {
++		ret = USBG_SUCCESS;
++		goto out;
++	}
+ 	if (ret != USBG_SUCCESS)
+ 		goto out;
+ 
+-- 
+2.43.0
